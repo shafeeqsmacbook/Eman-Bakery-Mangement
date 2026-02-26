@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eman Bakery Management</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: #fdf6ec; color: #3d2c1e; line-height: 1.6; }
+    header { background: linear-gradient(135deg, #8b5e3c, #c97b3e); color: #fff; padding: 1.5rem 2rem; text-align: center; }
+    header h1 { font-size: 2rem; letter-spacing: .5px; }
+    header p { opacity: .85; margin-top: .25rem; }
+    .container { max-width: 960px; margin: 2rem auto; padding: 0 1.5rem; }
+    .section { background: #fff; border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+    .section h2 { margin-bottom: 1rem; color: #6b3f1f; border-bottom: 2px solid #e8d5c0; padding-bottom: .4rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: .6rem .8rem; border-bottom: 1px solid #f0e4d6; }
+    th { background: #faf0e4; font-weight: 600; }
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: .8rem; font-weight: 600; }
+    .badge-pastry { background: #fce4b8; color: #7a4f1c; }
+    .badge-bread { background: #d4edda; color: #155724; }
+    .badge-cake { background: #f8d7da; color: #721c24; }
+    .badge-pending { background: #fff3cd; color: #856404; }
+    .badge-preparing { background: #cce5ff; color: #004085; }
+    .badge-ready { background: #d4edda; color: #155724; }
+    .badge-completed { background: #d1ecf1; color: #0c5460; }
+    .badge-cancelled { background: #f8d7da; color: #721c24; }
+    form { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
+    input, select, button { padding: .5rem .75rem; border: 1px solid #ccc; border-radius: 6px; font-size: .95rem; }
+    input:focus, select:focus { outline: 2px solid #c97b3e; border-color: transparent; }
+    button { background: #8b5e3c; color: #fff; border: none; cursor: pointer; font-weight: 600; transition: background .2s; }
+    button:hover { background: #6b3f1f; }
+    .order-form { background: #faf0e4; padding: 1rem; border-radius: 8px; }
+    .order-form h3 { margin-bottom: .5rem; color: #6b3f1f; }
+    #msg { margin-top: .5rem; padding: .5rem; border-radius: 6px; display: none; }
+    .msg-ok { background: #d4edda; color: #155724; display: block !important; }
+    .msg-err { background: #f8d7da; color: #721c24; display: block !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Eman Bakery Management</h1>
+    <p>Product &amp; Order Tracking System</p>
+  </header>
+
+  <div class="container">
+    <!-- Products -->
+    <div class="section">
+      <h2>Products</h2>
+      <form id="addProductForm">
+        <input name="name" placeholder="Product name" required />
+        <input name="price" type="number" step="0.01" placeholder="Price" required />
+        <select name="category" required>
+          <option value="">Category</option>
+          <option value="bread">Bread</option>
+          <option value="pastry">Pastry</option>
+          <option value="cake">Cake</option>
+        </select>
+        <input name="stock" type="number" placeholder="Stock" value="0" />
+        <button type="submit">Add Product</button>
+      </form>
+      <table>
+        <thead><tr><th>Name</th><th>Category</th><th>Price</th><th>Stock</th></tr></thead>
+        <tbody id="productList"></tbody>
+      </table>
+    </div>
+
+    <!-- New Order -->
+    <div class="section">
+      <h2>Place an Order</h2>
+      <div class="order-form">
+        <form id="orderForm">
+          <input name="customerName" placeholder="Customer name" required />
+          <select name="productId" id="productSelect" required></select>
+          <input name="quantity" type="number" min="1" value="1" required />
+          <button type="submit">Place Order</button>
+        </form>
+        <div id="msg"></div>
+      </div>
+    </div>
+
+    <!-- Orders -->
+    <div class="section">
+      <h2>Orders</h2>
+      <table>
+        <thead><tr><th>Customer</th><th>Items</th><th>Total</th><th>Status</th></tr></thead>
+        <tbody id="orderList"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const API = '';
+
+    async function loadProducts() {
+      const res = await fetch(`${API}/api/products`);
+      const products = await res.json();
+      const tbody = document.getElementById('productList');
+      const select = document.getElementById('productSelect');
+      tbody.innerHTML = '';
+      select.innerHTML = '<option value="">Select product</option>';
+      products.forEach(p => {
+        tbody.innerHTML += `<tr>
+          <td>${esc(p.name)}</td>
+          <td><span class="badge badge-${p.category}">${p.category}</span></td>
+          <td>$${p.price.toFixed(2)}</td>
+          <td>${p.stock}</td>
+        </tr>`;
+        select.innerHTML += `<option value="${p.id}">${esc(p.name)} ($${p.price.toFixed(2)})</option>`;
+      });
+    }
+
+    async function loadOrders() {
+      const res = await fetch(`${API}/api/orders`);
+      const orders = await res.json();
+      const tbody = document.getElementById('orderList');
+      tbody.innerHTML = '';
+      orders.forEach(o => {
+        const items = o.items.map(i => `${i.quantity}x ${esc(i.productName)}`).join(', ');
+        tbody.innerHTML += `<tr>
+          <td>${esc(o.customerName)}</td>
+          <td>${items}</td>
+          <td>$${o.total.toFixed(2)}</td>
+          <td><span class="badge badge-${o.status}">${o.status}</span></td>
+        </tr>`;
+      });
+    }
+
+    document.getElementById('addProductForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await fetch(`${API}/api/products`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: fd.get('name'), price: fd.get('price'), category: fd.get('category'), stock: fd.get('stock') }),
+      });
+      e.target.reset();
+      loadProducts();
+    });
+
+    document.getElementById('orderForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const msgEl = document.getElementById('msg');
+      try {
+        const res = await fetch(`${API}/api/orders`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            customerName: fd.get('customerName'),
+            items: [{ productId: fd.get('productId'), quantity: Number(fd.get('quantity')) }],
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        msgEl.textContent = `Order placed! Total: $${data.total.toFixed(2)}`;
+        msgEl.className = 'msg-ok';
+        e.target.reset();
+        loadProducts();
+        loadOrders();
+      } catch (err) {
+        msgEl.textContent = err.message;
+        msgEl.className = 'msg-err';
+      }
+    });
+
+    function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+    loadProducts();
+    loadOrders();
+  </script>
+</body>
+</html>
